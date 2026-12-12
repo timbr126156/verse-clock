@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verse of the minute</title>
+<meta name="claude:search" content="A minimal clock that shows a King James Bible verse matching the current time, where the hour is the chapter and the minute is the verse. The verse changes every minute. Large thin clock numerals on a plain background with the verse centered beneath and its reference in small grey capitals. Also known as a Bible verse clock or scripture clock.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#1b1d24,#eceef2);--soft:light-dark(#8b909a,#7d838e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px 20px;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{width:100%;max-width:680px;text-align:center}
+#clock{font-weight:200;font-size:clamp(72px,18vw,132px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:0}
+#ampm{font-size:.2em;font-weight:400;color:var(--soft);letter-spacing:0;margin-left:.15em}
+#verse{margin:40px 0 0;font-size:clamp(17px,2.4vw,19px);transition:opacity .4s}
+#verse i{font-style:italic}
+#ref{margin:18px 0 0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+#note{margin:6px 0 0;font-size:13px;color:var(--soft);min-height:1.6em}
+.fade{opacity:0}
+</style>
+<main>
+  <h1 id="clock"><span id="hm">--:--</span><span id="ampm"></span></h1>
+  <p id="verse">Loading verses…</p>
+  <p id="ref"></p>
+  <p id="note"></p>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let data = null, shown = '';
+
+  const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // KJV marks added words in [brackets]; show them in italics, as printed Bibles do
+  const fmt = s => esc(s).replace(/\[([^\]]*)\]/g, '<i>$1</i>');
+
+  // Small string hash so everyone sees the same verse in the same minute, varying by day
+  const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const pad = n => String(n).padStart(2, '0');
+
+  function tick() {
+    const d = new Date(), h = d.getHours(), m = d.getMinutes();
+    $('hm').textContent = `${h % 12 || 12}:${pad(m)}`;
+    $('ampm').textContent = h < 12 ? 'AM' : 'PM';
+    const stamp = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(h)}:${pad(m)}`;
+    if (data && stamp !== shown) { shown = stamp; show(h, m, stamp, d); }
+    setTimeout(tick, 1000 - d.getMilliseconds() + 5);
+  }
+
+  function show(h, m, stamp, d) {
+    const i = h * 60 + m, key = data.slots[i], list = data.verses[key];
+    let [book, text, ref] = list[hash(stamp) % list.length];
+    ref = ref || key;
+    const c = h || 12, v = m || 1;
+    let note = '';
+    if (h === 0) note = 'Midnight hour, so chapter 12';
+    if (m === 0) note = 'Top of the hour, so verse 1';
+    if (data.notes[i] === 1) note = `No ${c}:${v} in Scripture, so the numbers flip`;
+    if (data.notes[i] === 2) note = `No ${c}:${v} in Scripture, so a verse from Proverbs 30–31`;
+    // Luke 10:2 at 10:02am on every odd day of the year (Jan 1 is day 1)
+    const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
+    if (h === 10 && m === 2 && day % 2 === 1) {
+      [book, text] = data.verses['10:2'].find(e => e[0] === 'Luke'); ref = '10:2'; note = '';
+    }
+    const v_ = $('verse');
+    v_.classList.add('fade');
+    setTimeout(() => {
+      v_.innerHTML = `“${fmt(text)}”`;
+      $('ref').textContent = `${book} ${ref} · KJV`;
+      $('note').textContent = note;
+      v_.classList.remove('fade');
+    }, shown && v_.textContent !== 'Loading verses…' ? 400 : 0);
+  }
+
+  tick();
+
+  (async () => {
+    try {
+      const r = await fetch('verses.json');
+      const total = 3349006, reader = r.body.getReader(), parts = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value); got += value.length;
+        $('verse').textContent = `Loading verses… ${Math.min(99, Math.round(got / total * 100))}%`;
+      }
+      data = JSON.parse(await new Blob(parts).text());
+      shown = '';
+      $('verse').textContent = 'Loading verses…';
+    } catch (e) {
+      $('verse').textContent = 'Couldn’t load the verses. Try refreshing the page.';
+    }
+  })();
+}
+</script>
+</body>
+</html>
