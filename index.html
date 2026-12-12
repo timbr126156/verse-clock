@@ -32,12 +32,14 @@ main{width:100%;max-width:680px;text-align:center}
 #verse{margin:40px 0 0;font-size:clamp(17px,2.4vw,19px);transition:opacity .4s}
 #verse i{font-style:italic}
 #ref{margin:18px 0 0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+#ctx{margin:6px auto 0;max-width:46ch;font-size:13px;line-height:1.5;color:var(--soft);min-height:1.5em}
 .fade{opacity:0}
 </style>
 <main>
   <h1 id="clock"><span id="hm">--:--</span><span id="ampm"></span></h1>
   <p id="verse">Loading verses…</p>
   <p id="ref"></p>
+  <p id="ctx"></p>
 </main>
 <script>
 {
@@ -63,18 +65,18 @@ main{width:100%;max-width:680px;text-align:center}
 
   function show(h, m, stamp, d) {
     const i = h * 60 + m, key = data.slots[i], list = data.verses[key];
-    let [book, text, ref] = list[hash(stamp) % list.length];
-    ref = ref || key;
+    let [book, text, ref, ci] = list[hash(stamp) % list.length];
     // Luke 10:2 at 10:02am on every odd day of the year (Jan 1 is day 1)
     const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
     if (h === 10 && m === 2 && day % 2 === 1) {
-      [book, text] = data.verses['10:2'].find(e => e[0] === 'Luke'); ref = '10:2';
+      [book, text, ref, ci] = data.verses['10:2'].find(e => e[0] === 'Luke');
     }
     const v_ = $('verse');
     v_.classList.add('fade');
     setTimeout(() => {
       v_.innerHTML = `“${fmt(text)}”`;
       $('ref').textContent = `${book} ${ref} · KJV`;
+      $('ctx').textContent = data.context[ci] || '';
       v_.classList.remove('fade');
     }, shown && v_.textContent !== 'Loading verses…' ? 400 : 0);
   }
@@ -84,7 +86,7 @@ main{width:100%;max-width:680px;text-align:center}
   (async () => {
     try {
       const r = await fetch('verses.json');
-      const total = 3349006, reader = r.body.getReader(), parts = [];
+      const total = 3650215, reader = r.body.getReader(), parts = [];
       let got = 0;
       for (;;) {
         const { done, value } = await reader.read();
