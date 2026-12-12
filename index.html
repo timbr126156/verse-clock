@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Verse of the minute</title>
 <meta name="claude:search" content="A minimal clock that shows a King James Bible verse matching the current time, where the hour is the chapter and the minute is the verse. The verse changes every minute. Large thin clock numerals on a plain background with the verse centered beneath and its reference in small grey capitals. Also known as a Bible verse clock or scripture clock.">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Verse Clock">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400&display=swap">
 <style>
@@ -24,14 +32,12 @@ main{width:100%;max-width:680px;text-align:center}
 #verse{margin:40px 0 0;font-size:clamp(17px,2.4vw,19px);transition:opacity .4s}
 #verse i{font-style:italic}
 #ref{margin:18px 0 0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
-#note{margin:6px 0 0;font-size:13px;color:var(--soft);min-height:1.6em}
 .fade{opacity:0}
 </style>
 <main>
   <h1 id="clock"><span id="hm">--:--</span><span id="ampm"></span></h1>
   <p id="verse">Loading verses…</p>
   <p id="ref"></p>
-  <p id="note"></p>
 </main>
 <script>
 {
@@ -59,23 +65,16 @@ main{width:100%;max-width:680px;text-align:center}
     const i = h * 60 + m, key = data.slots[i], list = data.verses[key];
     let [book, text, ref] = list[hash(stamp) % list.length];
     ref = ref || key;
-    const c = h || 12, v = m || 1;
-    let note = '';
-    if (h === 0) note = 'Midnight hour, so chapter 12';
-    if (m === 0) note = 'Top of the hour, so verse 1';
-    if (data.notes[i] === 1) note = `No ${c}:${v} in Scripture, so the numbers flip`;
-    if (data.notes[i] === 2) note = `No ${c}:${v} in Scripture, so a verse from Proverbs 30–31`;
     // Luke 10:2 at 10:02am on every odd day of the year (Jan 1 is day 1)
     const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
     if (h === 10 && m === 2 && day % 2 === 1) {
-      [book, text] = data.verses['10:2'].find(e => e[0] === 'Luke'); ref = '10:2'; note = '';
+      [book, text] = data.verses['10:2'].find(e => e[0] === 'Luke'); ref = '10:2';
     }
     const v_ = $('verse');
     v_.classList.add('fade');
     setTimeout(() => {
       v_.innerHTML = `“${fmt(text)}”`;
       $('ref').textContent = `${book} ${ref} · KJV`;
-      $('note').textContent = note;
       v_.classList.remove('fade');
     }, shown && v_.textContent !== 'Loading verses…' ? 400 : 0);
   }
